@@ -130,7 +130,10 @@ def test_study_social_preview(tmp_path):
     assert tags["og:type"] == "website"
     assert tags["twitter:card"] == "summary_large_image"
     assert all(tags[key].strip() for key in ("og:title", "og:description", "og:image:alt"))
-    assert tags["og:image"] == url + "social-preview.png"
+    assert tags["og:image"] == (
+        "https://raw.githubusercontent.com/VYelisieievV/data-science-lab-bicocca/"
+        "main/demo/social-preview.png"
+    )
     assert tags["og:image:type"] == "image/png"
     image = (tmp_path / "social-preview.png").read_bytes()
     assert image.startswith(b"\x89PNG\r\n\x1a\n")
