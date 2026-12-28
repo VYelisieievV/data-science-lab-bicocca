@@ -48,10 +48,14 @@ The project uses native V-Dem and V-Party variables:
 | Other columns (not estimated controls) | `e_regiongeo`, `e_pop` | Region (time-invariant → absorbed by country FE; used only to stratify CV folds) and population (descriptive; not in the reported models) |
 | Join keys | `country_id`, `year` | V-Party country-year panel joined to V-Dem country-year data |
 
-The **V-Dem** and **V-Party** datasets are not committed because they are large
-and regenerable. Download the CSV/Stata releases from
-[v-dem.net](https://www.v-dem.net/data/the-v-dem-dataset/) and place them under
-`data/raw/`, then load them into DuckDB with the Docker workflow below.
+The repository includes the processed panel and the **V-Party v2** CSV.
+For a [verified rebuild from the sources](docs/reproduction.md), supply the
+official **V-Dem v16** R file. The command creates a temporary DuckDB database
+and checks the resulting panel before fitting any models.
+
+The following examples use a persistent database for interactive notebook work.
+For that workflow, supply the V-Dem v16 Full+Others CSV and follow the Docker
+instructions below.
 
 ```python
 import duckdb
@@ -69,8 +73,8 @@ vparty = pl.read_database(
 )
 ```
 
-`data/raw/` and `data/duckdb/` are git-ignored; keep raw downloads and generated
-database files local. After loading the datasets, report the actual analysis
+Keep new downloads and generated databases local. The V-Party CSV and reference
+PDFs are tracked. After loading the datasets, report the actual analysis
 window from the downloaded releases rather than assuming a fixed end year:
 
 ```python
@@ -157,11 +161,11 @@ Run the work in this order:
 3. `src/preprocessing.py` reproduces notebook 02 as a deterministic script without
    changing either notebook.
 
-After importing the raw data into DuckDB, rebuild the committed processed artifacts
-from the repository root:
+To inspect preprocessing alone after a manual DuckDB import, write to a separate
+directory so the published panel stays intact:
 
 ```bash
-uv run --locked python src/preprocessing.py
+uv run --locked python src/preprocessing.py --output-dir build/preprocessing
 ```
 
 Alternative input and output locations can be supplied explicitly:
@@ -169,13 +173,13 @@ Alternative input and output locations can be supplied explicitly:
 ```bash
 uv run --locked python src/preprocessing.py \
   --db-path data/duckdb/vdem.duckdb \
-  --output-dir data/processed
+  --output-dir build/preprocessing
 ```
 
 The current strict output is `data/processed/panel_populism_corruption.parquet`:
 **3,965 country-year rows, 96 countries, 1970–2019, and 31 columns** (the two
 orientation-harmonised sub-measures `v2lgcrrpt_01` / `v2jucorrdc_01` were added for the
-per-sphere decomposition). The script also writes `data/processed/panel_preview.csv`,
+per-sphere decomposition). The script also writes `panel_preview.csv` in the output directory,
 containing the first 100 rows.
 
 The coverage reduction is intentional. Before the coder-count filter there are 1,628
@@ -309,10 +313,19 @@ Row and feature subsampling remain at 80%, so scores can vary across platforms.
 Predicting across countries and estimating a within-country association answer
 different questions. Neither establishes causality.
 
-Rebuilding the panel from the sources is a separate workflow. Notebooks 01 and
-02 and the additional sensitivity checks in notebook 03 require the raw data
-and DuckDB. See the DuckDB instructions above. Running the individual generator
-scripts directly still writes to the original output paths.
+### Rebuild from the sources and run the same analysis
+
+Follow the [source and verification guide](docs/reproduction.md) to obtain the
+pinned V-Dem v16 file. With `vdem.RData` one directory above the repository, run
+
+```bash
+uv run --locked --extra sources --python 3.13.12 python scripts/reproduce.py --from-sources ../vdem.RData
+```
+
+This also checks the six sensitivity estimates from notebook 03 and saves the
+rebuilt panel, preview and `sensitivity.csv` in the new run directory. Both
+commands preserve the original data and figures. Running individual generators
+or notebooks directly can overwrite published artifacts.
 
 ### 4. Dependency audit
 

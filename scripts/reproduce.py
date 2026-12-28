@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -46,9 +47,9 @@ def prepare(work: Path) -> None:
         shutil.copyfile(ROOT / rel, work / rel)
 
 
-def generate(work: Path) -> None:
-    env = dict(
-        os.environ,
+def configure_environment(work: Path) -> None:
+    # Apply the same thread limits before importing the optional source workflow.
+    os.environ.update(
         MPLBACKEND="Agg",
         MPLCONFIGDIR=str(work / "mpl"),
         PYTHONHASHSEED="0",
@@ -62,7 +63,10 @@ def generate(work: Path) -> None:
         "POLARS_MAX_THREADS",
         "LOKY_MAX_CPU_COUNT",
     ):
-        env[name] = "2"
+        os.environ[name] = "2"
+
+
+def generate(work: Path) -> None:
     steps = [
         ["scripts/generate_artifacts.py", "--with-tuning"],
         [Path(NOTEBOOK).with_suffix(".py").name],
@@ -71,19 +75,40 @@ def generate(work: Path) -> None:
     ]
     for step in steps:
         print("Running", " ".join(step), flush=True)
-        subprocess.run([sys.executable, *step], cwd=work, env=env, check=True)
+        subprocess.run([sys.executable, *step], cwd=work, check=True)
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--from-sources",
+        type=Path,
+        metavar="VDEM.RData",
+        help="Rebuild from the official v16 R file and bundled V-Party v2 (uv --extra sources)",
+    )
+    args = parser.parse_args()
     parent = ROOT / "build/reproductions"
     parent.mkdir(parents=True, exist_ok=True)
     tag = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-")
     with tempfile.TemporaryDirectory(dir=parent) as tmp:
         work = Path(tmp)
+        configure_environment(work)
         prepare(work)
+        inputs = {"panel_sha256": PANEL_SHA256, "mode": "published"}
+        artifacts = ["docs", "report", "prediction.json"]
+        if args.from_sources is not None:
+            from rebuild import rebuild
+
+            print("Rebuilding and verifying the panel before analysis", flush=True)
+            try:
+                inputs = rebuild(ROOT, work, args.from_sources, PANEL, PANEL_SHA256)
+            except (ValueError, FileNotFoundError, ImportError) as error:
+                parser.error(str(error))
+            artifacts.extend(["data/processed", "sensitivity.csv"])
         generate(work)
         run = Path(tempfile.mkdtemp(prefix=tag, dir=parent))
-        for name in ("docs", "report", "prediction.json"):
+        for name in artifacts:
+            (run / name).parent.mkdir(exist_ok=True, parents=True)
             (work / name).rename(run / name)
 
     print(f"Output: {run}", flush=True)
@@ -99,11 +124,13 @@ def main() -> int:
         "linearmodels",
         "pyarrow",
     )
+    if args.from_sources is not None:
+        packages += ("duckdb", "pyreadr", "narwhals")
     metadata = {
         "platform": platform.platform(),
         "python": platform.python_version(),
         "packages": {name: version(name) for name in packages},
-        "panel_sha256": PANEL_SHA256,
+        **inputs,
         "lock_sha256": hashlib.sha256((ROOT / "uv.lock").read_bytes()).hexdigest(),
     }
     (run / "environment.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")

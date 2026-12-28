@@ -64,15 +64,15 @@ OUTPUT_COLUMNS = [
     # Raw ordinal sub-measures (kept for traceability); 0 = most corrupt, 4 = least.
     "v2lgcrrpt",
     "v2jucorrdc",
-    # Orientation-harmonised versions: 0 = cleanest, 1 = most corrupt — same direction as
-    # v2x_corr/execorr/pubcorr so all four decomposition outcomes can be plotted together.
-    "v2lgcrrpt_01",
-    "v2jucorrdc_01",
     "e_gdppc",
     "v2x_polyarchy",
     "e_regiongeo",
     "e_pop",
     "log_gdppc",
+    # Orientation-harmonised versions: 0 = cleanest, 1 = most corrupt — same direction as
+    # v2x_corr/execorr/pubcorr so all four decomposition outcomes can be plotted together.
+    "v2lgcrrpt_01",
+    "v2jucorrdc_01",
     *[column for k in LAG_YEARS for column in (f"populism_governing_lag{k}", f"v2x_corr_lag{k}")],
     *[f"populism_governing_lead{k}" for k in LEAD_YEARS],
 ]

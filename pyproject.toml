@@ -19,6 +19,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+sources = ["pyreadr==0.5.9"]
 dev = [
     "pytest>=8",
     "pytest-mock>=3.14",
