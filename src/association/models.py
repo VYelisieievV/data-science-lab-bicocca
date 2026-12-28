@@ -318,29 +318,45 @@ class XGBoostCVResult:
     features: list[str] = field(default_factory=lambda: list(XGB_FEATURES))
     n_obs: int = 0
     n_countries: int = 0
+    folds: list[dict] = field(default_factory=list)
 
 
-def fit_xgboost_cv(df: pd.DataFrame, n_splits: int = 5, random_state: int = 0) -> XGBoostCVResult:
+XGB_THREADS = 2
+XGB_SEED = 0
+
+
+def _prediction_folds(df, n_splits, random_state):
+    """Use exactly the same ordered rows and held-out countries for both benchmarks."""
+    sample = df.dropna(subset=[*XGB_FEATURES, PRIMARY_OUTCOME, ENTITY, "e_regiongeo"])
+    sample = sample.sort_values([ENTITY, TIME])
+    X = sample[XGB_FEATURES].to_numpy(dtype=float)
+    y = sample[PRIMARY_OUTCOME].to_numpy(dtype=float)
+    groups = sample[ENTITY].to_numpy()
+    strata = sample["e_regiongeo"].map(_MACRO_REGION).fillna("Other").to_numpy()
+    cv = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+    for fold, (train, test) in enumerate(cv.split(X, strata, groups), start=1):
+        info = {
+            "fold": fold,
+            "test_country_ids": np.unique(groups[test]).tolist(),
+            "n_test": len(test),
+        }
+        yield X[train], y[train], groups[train], X[test], y[test], info
+
+
+def fit_xgboost_cv(
+    df: pd.DataFrame, n_splits: int = 5, random_state: int = XGB_SEED
+) -> XGBoostCVResult:
     """Predictive cross-national check: XGBoost on raw features, GroupKFold by country.
 
     Holds out whole countries (StratifiedGroupKFold stratified by macro-region) and reports
     out-of-fold R². A plain linear model is run on the identical folds for an apples-to-apples
     OOF comparison. The headline is the SHAP rank of populism, not the R² horse-race (spec B3/B4).
     """
-    sample = df.dropna(subset=[*XGB_FEATURES, PRIMARY_OUTCOME, ENTITY, "e_regiongeo"]).copy()
-    X = sample[XGB_FEATURES].to_numpy(dtype=float)
-    y = sample[PRIMARY_OUTCOME].to_numpy(dtype=float)
-    groups = sample[ENTITY].to_numpy()
-    strata = sample["e_regiongeo"].map(_MACRO_REGION).fillna("Other").to_numpy()
-
-    # lazy import: shap pulls in a slow numba/llvmlite stack, only needed here.
     import shap
 
-    cv = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
-    oof_xgb: list[float] = []
-    oof_lin: list[float] = []
+    folds = []
     shap_abs: list[np.ndarray] = []
-    for train_idx, test_idx in cv.split(X, strata, groups):
+    for X_train, y_train, _, X_test, y_test, info in _prediction_folds(df, n_splits, random_state):
         booster = XGBRegressor(
             n_estimators=300,
             max_depth=3,
@@ -349,30 +365,31 @@ def fit_xgboost_cv(df: pd.DataFrame, n_splits: int = 5, random_state: int = 0) -
             colsample_bytree=0.8,
             reg_lambda=1.0,
             random_state=random_state,
-            n_jobs=-1,
+            n_jobs=XGB_THREADS,
         )
-        booster.fit(X[train_idx], y[train_idx])
-        oof_xgb.append(r2_score(y[test_idx], booster.predict(X[test_idx])))
-
-        linear = LinearRegression().fit(X[train_idx], y[train_idx])
-        oof_lin.append(r2_score(y[test_idx], linear.predict(X[test_idx])))
-
-        values = shap.TreeExplainer(booster).shap_values(X[test_idx])
+        booster.fit(X_train, y_train)
+        info["r2"] = r2_score(y_test, booster.predict(X_test))
+        linear = LinearRegression().fit(X_train, y_train)
+        info["linear_r2"] = r2_score(y_test, linear.predict(X_test))
+        folds.append(info)
+        values = shap.TreeExplainer(booster).shap_values(X_test)
         shap_abs.append(np.abs(values).mean(axis=0))
 
     mean_abs_shap = np.mean(shap_abs, axis=0)
+    scores = [fold["r2"] for fold in folds]
     return XGBoostCVResult(
-        oof_r2_mean=float(np.mean(oof_xgb)),
-        oof_r2_std=float(np.std(oof_xgb)),
-        linear_oof_r2=float(np.mean(oof_lin)),
+        oof_r2_mean=float(np.mean(scores)),
+        oof_r2_std=float(np.std(scores)),
+        linear_oof_r2=float(np.mean([fold["linear_r2"] for fold in folds])),
         feature_importances={f: float(v) for f, v in zip(XGB_FEATURES, mean_abs_shap)},
-        n_obs=int(sample.shape[0]),
-        n_countries=int(sample[ENTITY].nunique()),
+        n_obs=sum(fold["n_test"] for fold in folds),
+        n_countries=sum(len(fold["test_country_ids"]) for fold in folds),
+        folds=folds,
     )
 
 
 def tune_xgboost_nested_cv(
-    df: pd.DataFrame, n_splits: int = 5, random_state: int = 0
+    df: pd.DataFrame, n_splits: int = 5, random_state: int = XGB_SEED
 ) -> dict[str, object]:
     """Nested-CV hyperparameter search for the XGBoost predictive check.
 
@@ -388,43 +405,45 @@ def tune_xgboost_nested_cv(
     """
     import shap
 
-    sample = df.dropna(subset=[*XGB_FEATURES, PRIMARY_OUTCOME, ENTITY, "e_regiongeo"]).copy()
-    X = sample[XGB_FEATURES].to_numpy(dtype=float)
-    y = sample[PRIMARY_OUTCOME].to_numpy(dtype=float)
-    groups = sample[ENTITY].to_numpy()
-    strata = sample["e_regiongeo"].map(_MACRO_REGION).fillna("Other").to_numpy()
-
     param_grid = {
         "max_depth": [2, 3, 4],
         "learning_rate": [0.03, 0.1],
         "n_estimators": [200, 400],
     }
-    outer = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
-    oof_r2: list[float] = []
-    best_params: list[dict] = []
+    folds = []
     shap_abs: list[np.ndarray] = []
-    for train_idx, test_idx in outer.split(X, strata, groups):
+    for X_train, y_train, groups, X_test, y_test, info in _prediction_folds(
+        df, n_splits, random_state
+    ):
+        inner = list(GroupKFold(n_splits=3).split(X_train, y_train, groups))
+        info["validation_country_ids"] = [np.unique(groups[v]).tolist() for _, v in inner]
         search = GridSearchCV(
             XGBRegressor(
                 subsample=0.8,
                 colsample_bytree=0.8,
                 reg_lambda=1.0,
                 random_state=random_state,
-                n_jobs=-1,
+                n_jobs=XGB_THREADS,
             ),
             param_grid,
             scoring="r2",
-            cv=GroupKFold(n_splits=3),
+            cv=inner,
+            n_jobs=1,
+            error_score="raise",
         )
-        search.fit(X[train_idx], y[train_idx], groups=groups[train_idx])
-        oof_r2.append(r2_score(y[test_idx], search.predict(X[test_idx])))
-        best_params.append(search.best_params_)
-        values = shap.TreeExplainer(search.best_estimator_).shap_values(X[test_idx])
+        search.fit(X_train, y_train)
+        info["r2"] = r2_score(y_test, search.predict(X_test))
+        info["params"] = search.best_params_
+        info["inner_r2"] = float(search.best_score_)
+        folds.append(info)
+        values = shap.TreeExplainer(search.best_estimator_).shap_values(X_test)
         shap_abs.append(np.abs(values).mean(axis=0))
     mean_abs_shap = np.mean(shap_abs, axis=0)
+    scores = [fold["r2"] for fold in folds]
     return {
-        "tuned_oof_r2_mean": float(np.mean(oof_r2)),
-        "tuned_oof_r2_std": float(np.std(oof_r2)),
-        "best_params_per_fold": best_params,
+        "tuned_oof_r2_mean": float(np.mean(scores)),
+        "tuned_oof_r2_std": float(np.std(scores)),
+        "best_params_per_fold": [fold["params"] for fold in folds],
+        "folds": folds,
         "feature_importances": {f: float(v) for f, v in zip(XGB_FEATURES, mean_abs_shap)},
     }

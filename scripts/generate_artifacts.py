@@ -8,7 +8,10 @@ committed `src/association` functions.
 
 from __future__ import annotations
 
+import argparse
+import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import matplotlib
@@ -20,6 +23,7 @@ import polars as pl  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import association as A  # noqa: E402
+from association.models import XGB_SEED, XGB_THREADS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PANEL = ROOT / "data/processed/panel_populism_corruption.parquet"
@@ -40,12 +44,28 @@ def _save_table(dfr: pd.DataFrame, name: str, caption: str) -> None:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--with-tuning", action="store_true", help="Save full nested CV diagnostics"
+    )
+    args = parser.parse_args()
     FIG.mkdir(parents=True, exist_ok=True)
     TBL.mkdir(parents=True, exist_ok=True)
     df = pl.read_parquet(PANEL).to_pandas()
     grid = A.fit_twfe_grid(df)
     bw = A.fit_between_within_comparison(df)
     xgb = A.fit_xgboost_cv(df)
+
+    if args.with_tuning:
+        results = {
+            "seed": XGB_SEED,
+            "threads": XGB_THREADS,
+            "base": asdict(xgb),
+            "tuned": A.tune_xgboost_nested_cv(df),
+        }
+        (ROOT / "prediction.json").write_text(
+            json.dumps(results, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
 
     # --- Figure 1: M1–M3 coefficient stability ---
     fig, ax = plt.subplots(figsize=(7, 2.6))

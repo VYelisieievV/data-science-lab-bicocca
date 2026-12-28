@@ -265,25 +265,63 @@ uv sync --locked --all-extras
 uv run --locked --all-extras jupyter lab
 ```
 
-To regenerate the analysis outputs from the committed panel, run the following
-steps in order in a working copy. These steps overwrite the named tables and figures.
+### 3. Reproduce the analysis from the published panel
 
-1. Run `uv run --locked python scripts/generate_artifacts.py` for association.
-2. Run all cells of [notebook 04](notebooks/04_causal_direction.ipynb) for temporal direction.
-3. Run `uv run --locked python scripts/generate_decomposition_artifacts.py` for decomposition.
-4. Run `uv run --locked python scripts/generate_report_assets.py` for the report images.
+From the repository root, with [uv](https://docs.astral.sh/uv/) installed:
 
-Each analysis writes to its own subfolder (`association`, `causal-direction` or
-`decomposition`) under `docs/tables/` and `docs/figures/`. The raw data and local
-DuckDB are needed for notebooks 01 and 02 and the additional sensitivity checks
-in notebook 03. See the DuckDB instructions above.
+```bash
+uv run --locked --python 3.13.12 python scripts/reproduce.py
+```
+
+This CPU workflow needs no account, Docker, Jupyter server or raw data.
+The first run downloads the locked packages. Allow a few minutes for installation
+and the nested XGBoost search. Linux x86-64 is the reference platform.
+
+The command verifies the panel checksum, then runs the association models,
+the Python cells of [notebook 04](notebooks/04_causal_direction.ipynb) in order,
+the decomposition and the report image generator in an empty workspace.
+It uses only the code and the 3,965-row panel as inputs. Historical results
+are read separately for comparison. Each run gets a new directory in
+`build/reproductions/` and leaves the published files intact.
+
+| Output | Contents |
+|---|---|
+| `tables.csv` | Row counts, numeric cell counts, largest absolute differences and status for all 28 tables |
+| `comparison.csv`, `differences.csv` | Every cell side by side and the subset requiring attention. Data rows start at 1 |
+| `metrics.csv` | Predictive scores and SHAP values compared with the saved [notebook 03](notebooks/03_association.ipynb) outputs |
+| `prediction.json` | Held-out countries, inner validation groups, selected parameters and scores for each fold |
+| `environment.json` | Platform, interpreter, package versions and hashes of the panel and lock file |
+| `docs/tables/`, `docs/figures/`, `report/images/` | 28 CSV and Markdown table pairs, 15 analysis figures and 10 report images |
+
+**Reading the comparison.** `MATCH` requires the same labels, row order and missing
+values. Numeric cells use absolute and relative tolerances of 1e-10. The extra
+notebook metrics use their original displayed precision. `REVIEW` flags prediction
+differences for inspection and lets the run finish. A missing output, inconsistent
+folds, a changed input checksum or any other table discrepancy fails the run.
+Image checks cover presence and file integrity. The PDF is not rebuilt.
+
+The saved XGBoost out-of-fold R² values were 0.453 before tuning and 0.509 after
+tuning. With Python 3.13.12 on Linux x86-64, a reference run gave 0.454481 and
+0.510554. The five outer folds each hold out 19 countries. The remaining
+countries are split into three inner folds to tune the model. The pipeline sorts
+by country and year, fixes the seed at 0 and uses two XGBoost threads.
+Row and feature subsampling remain at 80%, so scores can vary across platforms.
+Predicting across countries and estimating a within-country association answer
+different questions. Neither establishes causality.
+
+Rebuilding the panel from the sources is a separate workflow. Notebooks 01 and
+02 and the additional sensitivity checks in notebook 03 require the raw data
+and DuckDB. See the DuckDB instructions above. Running the individual generator
+scripts directly still writes to the original output paths.
+
+### 4. Dependency audit
 
 Run `uv audit --locked` for the full dependency report. CI shows the
 [Pillow ImageMath advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
 as a warning only while no fix exists. The analysis uses Matplotlib and does
 not call ImageMath. Update Pillow and remove the exception when a fix ships.
 
-### 3. Register the git hooks
+### 5. Register the git hooks
 
 ```bash
 uv run --locked --extra dev pre-commit install

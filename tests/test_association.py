@@ -2,8 +2,7 @@
 
 Uses a synthetic panel with a *known* structure — positive between-country, negative
 within-country — so we can check the estimators recover that divergence and the result
-objects have the expected shape. The XGBoost/tuning functions are not unit-tested here
-(slow, stochastic); the econometric core is.
+objects have the expected shape. The panel workflow exercises the full tuning grid.
 """
 
 import numpy as np
@@ -14,6 +13,7 @@ from association import (
     fit_between_within_comparison,
     fit_twfe_grid,
     fit_twfe_robustness,
+    fit_xgboost_cv,
     hausman_fe_re,
     interaction_marginal_effects,
     within_between_variance,
@@ -96,3 +96,17 @@ def test_hausman_reports_reliability_flag(synthetic_panel):
     assert "reliable" in h and isinstance(h["reliable"], bool)
     # pvalue is NaN exactly when the covariance difference is not positive-definite.
     assert h["reliable"] == (h["pvalue"] == h["pvalue"])  # NaN != NaN
+
+
+def test_prediction_folds_are_order_invariant_and_cover_each_country_once(synthetic_panel):
+    original = fit_xgboost_cv(synthetic_panel)
+    shuffled = fit_xgboost_cv(synthetic_panel.sample(frac=1, random_state=11))
+    assert original.folds == shuffled.folds
+    assert len(original.folds) == 5
+    held_out = [cid for fold in original.folds for cid in fold["test_country_ids"]]
+    assert sorted(held_out) == sorted(synthetic_panel["country_id"].unique())
+    assert original.n_obs == len(synthetic_panel)
+    assert original.oof_r2_mean == pytest.approx(np.mean([f["r2"] for f in original.folds]))
+    assert original.linear_oof_r2 == pytest.approx(
+        np.mean([f["linear_r2"] for f in original.folds])
+    )
