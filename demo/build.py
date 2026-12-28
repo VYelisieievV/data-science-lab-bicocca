@@ -212,7 +212,7 @@ def build(dest):
         "repo": REPO,
         "base": BASE,
         "tree": BASE.replace("/blob/", "/tree/"),
-        "pdf": BASE + "/output/pdf/Populism_Corruption_Report.pdf",
+        "pdf": REPO + "/blob/main/output/pdf/Populism_and_Corruption.pdf",
         "association": association(),
         "breakdown": breakdown(),
         **direction(),

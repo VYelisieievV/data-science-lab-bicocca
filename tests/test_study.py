@@ -93,3 +93,14 @@ def test_release_is_repeatable_and_contains_only_public_assets(tmp_path):
     (tmp_path / "unrelated.csv").write_text("extra")
     with pytest.raises(ValueError, match="Unexpected file"):
         STUDY["build"](tmp_path)
+
+
+def test_portfolio_links_and_figure(tmp_path):
+    STUDY["build"](tmp_path)
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    report = "output/pdf/Populism_and_Corruption.pdf"
+    assert (ROOT / report).is_file()
+    assert page.count(f'/blob/main/{report}"') == 2
+    assert f"]({report})" in (ROOT / "README.md").read_text(encoding="utf-8")
+    plot = runpy.run_path(str(ROOT / "scripts/plot_institutions.py"))
+    assert plot["FIGURE"].read_text(encoding="utf-8") == plot["render"]()

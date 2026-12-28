@@ -1,6 +1,6 @@
 # Interactive study
 
-The page presents the published estimates for *Populism in Power and Political Corruption*.
+The page presents the published estimates for [*Populism and Corruption*](../output/pdf/Populism_and_Corruption.pdf).
 It builds locally with the Python standard library and runs without a backend, cookies,
 analytics or third-party scripts. The source tables are aggregate estimates. The site
 does not serve country-level data or require access to DuckDB.
@@ -30,9 +30,9 @@ The institutional comparison uses standardised coefficients from
 
 The interface displays the archived estimates and intervals. It does not refit a
 model when a control changes. See the [reproduction guide](../docs/reproduction.md)
-for the full analysis and its limitations. The links to the report and estimates
-point to the study revision used for this release. Review those links, the text and
-the chart scales if the reference tables change.
+for the full analysis and its limitations. The report links to the 20-page portfolio edition on the default branch. The tables
+and reproduction guide link to the study revision used for the estimates. Review the
+links, text and chart scales if the reference tables change.
 
 ```bash
 uv run --locked --extra dev pytest -q tests/test_study.py

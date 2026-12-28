@@ -13,7 +13,7 @@ uv run --locked --python 3.13.12 python scripts/reproduce.py
 
 This checks the published Parquet's SHA-256, fits the models, runs the code
 cells of notebook 04, generates figures and compares results with the archived
-tables and notebook 03. See the [output guide](../README.md#3-reproduce-the-analysis-from-the-published-panel).
+tables and notebook 03. See the [output guide](technical-guide.md#reproduce-the-analysis-from-the-published-panel).
 No raw data download is needed for this route.
 
 ## Start with the two source datasets
@@ -60,7 +60,7 @@ and the terms for third-party indicators separately before redistributing data.
 If a hash fails, check the release, file format and local changes. Keep the
 published Parquet in place for both commands. For independent exploration,
 write preprocessing output to `build/preprocessing` as shown in the
-[notebook workflow](../README.md#notebook-and-preprocessing-workflow).
+[notebook workflow](technical-guide.md#notebook-and-preprocessing-workflow).
 
 ### What the checks establish
 
