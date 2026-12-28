@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
+
 from association import interaction_marginal_effects
 from association.models import fit_twfe_interaction
 from association.sensitivity import fallback_rate

@@ -208,8 +208,7 @@ def panel_autocorrelation(df: pd.DataFrame, variable: str, lag: int = 1) -> floa
     """Pooled within-panel autocorrelation between ``variable_t`` and ``variable_t-lag``."""
     lagged = (
         df.sort_values([ENTITY, TIME])
-        .assign(_lag=lambda x: x.groupby(ENTITY)[variable].shift(lag))
-        [[variable, "_lag"]]
+        .assign(_lag=lambda x: x.groupby(ENTITY)[variable].shift(lag))[[variable, "_lag"]]
         .dropna()
     )
     return float(lagged[variable].corr(lagged["_lag"]))
@@ -250,9 +249,7 @@ def _with_government_change_flag(df: pd.DataFrame, threshold: float = 1e-8) -> p
     return out
 
 
-def _filter_robustness_sample(
-    df: pd.DataFrame, sample_name: RobustnessSample
-) -> pd.DataFrame:
+def _filter_robustness_sample(df: pd.DataFrame, sample_name: RobustnessSample) -> pd.DataFrame:
     if sample_name == "all":
         return df.copy()
     if sample_name == "election_years":
@@ -283,6 +280,8 @@ def fit_lead_lag(
     if max_years_since_election is not None:
         sample = sample[sample["years_since_last_election"] <= max_years_since_election]
     sample = sample.dropna(subset=[dependent, *x_cols])
+    if not sample[ENTITY].duplicated().any():
+        raise ValueError("Country fixed effects require repeated observations within countries.")
     result = _fit_panel_ols(sample[cols], dependent, x_cols)
     return DirectionFit(
         model_id=f"lead_lag_{direction}_L{lag_order}",
@@ -316,6 +315,8 @@ def fit_granger_style(
     if max_years_since_election is not None:
         sample = sample[sample["years_since_last_election"] <= max_years_since_election]
     sample = sample.dropna(subset=[dependent, *x_cols])
+    if not sample[ENTITY].duplicated().any():
+        raise ValueError("Country fixed effects require repeated observations within countries.")
     result = _fit_panel_ols(sample[cols], dependent, x_cols)
     return DirectionFit(
         model_id=f"granger_{direction}_L{lag_order}",

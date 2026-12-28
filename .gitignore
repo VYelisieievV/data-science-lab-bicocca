@@ -33,9 +33,6 @@ ENV/
 *.log
 logs/
 
-# Raw datasets too large for normal GitHub storage
-data/raw/V-Dem/V-Dem-CY-Full+Others-v16.csv
-
 # Generated local DuckDB database
 data/duckdb/
 
@@ -77,3 +74,15 @@ _plans/
 
 # Claude Code session lock (not for VCS)
 .claude/scheduled_tasks.lock
+
+# Local tool state, personal settings and additional raw data downloads
+.venv*/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.claude/settings.local.json
+.codex/config.local.toml
+data/raw/**/*.zip
+data/raw/**/*.csv
+!data/raw/V-Party/V-Dem-CPD-Party-V2.csv

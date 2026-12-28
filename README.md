@@ -161,13 +161,13 @@ After importing the raw data into DuckDB, rebuild the committed processed artifa
 from the repository root:
 
 ```bash
-uv run python src/preprocessing.py
+uv run --locked python src/preprocessing.py
 ```
 
 Alternative input and output locations can be supplied explicitly:
 
 ```bash
-uv run python src/preprocessing.py \
+uv run --locked python src/preprocessing.py \
   --db-path data/duckdb/vdem.duckdb \
   --output-dir data/processed
 ```
@@ -250,29 +250,51 @@ Restart your terminal after installing so `uv` is on your `PATH`.
 
 ### 2. Install dependencies
 
-```bash
-uv sync --extra dev
-```
-
-This installs runtime dependencies plus dev tools (pytest, ruff, pre-commit). Add
-`--extra analysis` too if you want the notebook/plotting stack (jupyter, plotly,
-matplotlib, seaborn):
+Python 3.12 and 3.13 are supported. From the repository root:
 
 ```bash
-uv sync --extra dev --extra analysis
+uv sync --locked --extra dev
+uv run --locked --extra dev pytest -q
 ```
 
-`uv` creates a `.venv` folder automatically. You don't need to activate it; just
-prefix any command with `uv run` and it runs inside the right environment.
+The development environment includes the model, plotting and test dependencies.
+For notebooks, install the additional Jupyter and Seaborn tools:
+
+```bash
+uv sync --locked --all-extras
+uv run --locked --all-extras jupyter lab
+```
+
+To regenerate the analysis outputs from the committed panel, run the following
+steps in order in a working copy. These steps overwrite the named tables and figures.
+
+1. Run `uv run --locked python scripts/generate_artifacts.py` for association.
+2. Run all cells of [notebook 04](notebooks/04_causal_direction.ipynb) for temporal direction.
+3. Run `uv run --locked python scripts/generate_decomposition_artifacts.py` for decomposition.
+4. Run `uv run --locked python scripts/generate_report_assets.py` for the report images.
+
+Each analysis writes to its own subfolder (`association`, `causal-direction` or
+`decomposition`) under `docs/tables/` and `docs/figures/`. The raw data and local
+DuckDB are needed for notebooks 01 and 02 and the additional sensitivity checks
+in notebook 03. See the DuckDB instructions above.
+
+Run `uv audit --locked` for the full dependency report. CI shows the
+[Pillow ImageMath advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+as a warning only while no fix exists. The analysis uses Matplotlib and does
+not call ImageMath. Update Pillow and remove the exception when a fix ships.
 
 ### 3. Register the git hooks
 
 ```bash
-uv run pre-commit install
+uv run --locked --extra dev pre-commit install
 ```
 
 Run this once after cloning. It sets up automatic formatting checks on every `git commit`.
 You don't need to run it again on future pulls.
+
+The optional agent hooks are separate from Git hooks. Their local audit logs
+record timestamps and outcomes only. Machine-specific settings belong in
+`.claude/settings.local.json` (see the example alongside it).
 
 ---
 
@@ -291,7 +313,7 @@ dependency and pushes the updated lock file, the rest of the team just runs `uv 
 again to get in sync.
 
 ```bash
-uv sync --extra dev      # install / update all dependencies
+uv sync --locked --extra dev  # install the development environment
 uv run <command>         # run any command inside the project's virtual environment
 uv add <package>         # add a new dependency (updates pyproject.toml + uv.lock)
 ```
@@ -311,7 +333,7 @@ dependencies, so you don't need to install it separately.
 To run the checks manually across all files without committing:
 
 ```bash
-uv run pre-commit run --all-files
+uv run --locked --extra dev pre-commit run --all-files
 ```
 
 ### pytest
@@ -320,9 +342,9 @@ uv run pre-commit run --all-files
 the project's environment:
 
 ```bash
-uv run pytest            # run all tests
-uv run pytest -x         # stop on first failure
-uv run pytest -k name    # run only tests whose name matches a pattern
+uv run --locked --extra dev pytest            # run all tests
+uv run --locked --extra dev pytest -x         # stop on first failure
+uv run --locked --extra dev pytest -k name    # run only tests whose name matches a pattern
 ```
 
 ---
@@ -333,8 +355,9 @@ uv run pytest -k name    # run only tests whose name matches a pattern
 |---------------|------------------------------------------------------|
 | `src/`        | Project source code                                  |
 | `notebooks/`  | Jupyter notebooks for exploration and analysis       |
-| `data/raw/`   | Local raw datasets (git-ignored)                     |
+| `data/raw/`   | V-Party CSV and reference PDFs. Add the V-Dem CSV locally. |
 | `docs/`       | Design notes and documentation                       |
+| `docs/internal/` | Historical [report notes](docs/internal/notes_for_report.md) |
 | `specs/`      | Feature specs                                         |
 | `report/`     | Final report / write-up                              |
 | `tests/`      | Test suite                                            |

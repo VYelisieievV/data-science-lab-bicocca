@@ -25,7 +25,7 @@ Our whole job in Task 3 is to answer the **within-country** version honestly. (T
 relationship — does populism come first, or corruption? — is Task 4. The breakdown by branch of
 government is Task 5. Both are teammates' work and deliberately out of scope here.)
 
-## 2. The data we used (one line, details in `notes_for_report.md`)
+## 2. The data we used (one line, details in [report notes](../internal/notes_for_report.md))
 
 One row per country per year, 1970–2019: a **populism score for the governing party**
 (`populism_governing`, 0–1) and a **corruption score** (`v2x_corr`, 0–1, higher = more corrupt), plus
@@ -279,5 +279,5 @@ at low polyarchy levels — but this is observational, same-year, and not a caus
 - Figures for the report: `docs/figures/association/fig1_coefficient_stability.png`,
   `docs/figures/association/fig2_shap_importance.png`,
   `docs/figures/association/fig3_between_vs_within.png`
-- Data/EDA background and the research-question framing: `notes_for_report.md`
+- Data/EDA background and the research-question framing: [report notes](../internal/notes_for_report.md)
 - Abbreviations: `GLOSSARY.md`

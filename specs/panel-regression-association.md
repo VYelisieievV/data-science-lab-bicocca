@@ -61,7 +61,7 @@ src/
     plots.py         # coefficient stability plot, benchmark table, robustness table, SHAP importance plot
     sensitivity.py   # raw-data robustness (I/O): alternative aggregations (#5), control-set (#4), weight-fallback rates (#8)
 scripts/
-  generate_artifacts.py  # regenerates every committed docs/figures/*.png and docs/tables/*.{md,csv}
+  generate_artifacts.py  # writes docs/figures/association/ and docs/tables/association/
 notebooks/
   03_association.ipynb   # imports from src/association; markdown cells explain outputs
 tests/

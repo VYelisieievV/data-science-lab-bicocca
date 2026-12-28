@@ -210,6 +210,24 @@ def test_electoral_sample_robustness_has_requested_samples(synthetic_event_panel
     )
     assert set(table["sample"]) == {"all", "election_years", "government_change_years", "ffill_le5"}
     assert {"coef_lag1", "p_lag1", "n_obs", "error"} <= set(table.columns)
+    # This fixture has exactly one government change per country.
+    changes = table.set_index("sample").loc["government_change_years"]
+    assert "repeated observations" in changes["error"]
+    assert pd.isna(changes["p_lag1"])
+    assert table.loc[table["sample"] != "government_change_years", "error"].eq("").all()
+
+
+def test_electoral_sample_robustness_with_repeated_changes(synthetic_direction_panel):
+    panel = synthetic_direction_panel.assign(
+        is_election_year=synthetic_direction_panel["years_since_last_election"].eq(0)
+    )
+    table = fit_electoral_sample_robustness(
+        panel, direction="populism_to_corruption", lag_order=1, controls=()
+    )
+    assert len(table) == 5
+    assert table["error"].eq("").all()
+    assert np.isfinite(table[["coef_lag1", "ci_low_lag1", "ci_high_lag1"]]).all().all()
+    assert table["p_lag1"].between(0, 1).all()
 
 
 def test_first_difference_direction_returns_delta_model(synthetic_direction_panel):

@@ -9,6 +9,7 @@ objects have the expected shape. The XGBoost/tuning functions are not unit-teste
 import numpy as np
 import pandas as pd
 import pytest
+
 from association import (
     fit_between_within_comparison,
     fit_twfe_grid,

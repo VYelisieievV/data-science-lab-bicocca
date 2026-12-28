@@ -1,7 +1,7 @@
 """Regenerate every committed figure and table for the association analysis (audit re-#12).
 
-One documented workflow that reproduces `docs/figures/*.png` and `docs/tables/*.{md,csv}` from the
-committed `src/association` functions, so the artifacts are not hand-built.
+Write to `docs/figures/association/` and `docs/tables/association/` using the
+committed `src/association` functions.
 
     uv run --extra analysis python scripts/generate_artifacts.py
 """
@@ -23,8 +23,8 @@ import association as A  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PANEL = ROOT / "data/processed/panel_populism_corruption.parquet"
-FIG = ROOT / "docs/figures"
-TBL = ROOT / "docs/tables"
+FIG = ROOT / "docs/figures/association"
+TBL = ROOT / "docs/tables/association"
 
 
 def _to_md(dfr: pd.DataFrame) -> str:
@@ -35,13 +35,13 @@ def _to_md(dfr: pd.DataFrame) -> str:
 
 
 def _save_table(dfr: pd.DataFrame, name: str, caption: str) -> None:
-    FIG.mkdir(parents=True, exist_ok=True)
-    TBL.mkdir(parents=True, exist_ok=True)
     dfr.to_csv(TBL / f"{name}.csv", index=False)
-    (TBL / f"{name}.md").write_text(f"**{caption}**\n\n{_to_md(dfr)}\n")
+    (TBL / f"{name}.md").write_text(f"**{caption}**\n\n{_to_md(dfr)}\n", encoding="utf-8")
 
 
 def main() -> int:
+    FIG.mkdir(parents=True, exist_ok=True)
+    TBL.mkdir(parents=True, exist_ok=True)
     df = pl.read_parquet(PANEL).to_pandas()
     grid = A.fit_twfe_grid(df)
     bw = A.fit_between_within_comparison(df)
@@ -137,7 +137,7 @@ def main() -> int:
         "table5_interaction_marginal",
         "Table 5 - Model-implied marginal effect of populism at low/median/high polyarchy",
     )
-    print("Regenerated figures (docs/figures) and tables (docs/tables).")
+    print(f"Regenerated figures in {FIG} and tables in {TBL}.")
     return 0
 
 

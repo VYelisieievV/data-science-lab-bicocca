@@ -1,0 +1,49 @@
+name: Python checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+      MPLBACKEND: Agg
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.15"
+      - run: uv lock --check
+      - run: uv sync --locked --extra dev
+      - run: uv pip check
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync pytest -q -W error::RuntimeWarning
+      - run: uv sync --locked --all-extras
+      - run: uv pip check
+      - name: Audit locked dependencies
+        if: matrix.python == '3.12'
+        run: |
+          # Matplotlib requires Pillow. This project does not use ImageMath.
+          # Fail on every other advisory and as soon as a patched version is available.
+          if ! uv audit --locked; then
+            uv audit --locked --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
+            echo "::warning::Pillow GHSA-rr9w-vmjp-9cg9 still has no patched release."
+          fi

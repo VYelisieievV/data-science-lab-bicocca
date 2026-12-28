@@ -3,6 +3,7 @@ from pathlib import Path
 import duckdb
 import polars as pl
 import pytest
+
 from preprocessing import (
     OUTPUT_COLUMNS,
     PreprocessingError,
