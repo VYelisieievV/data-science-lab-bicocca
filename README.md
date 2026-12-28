@@ -5,7 +5,7 @@ from 1970 to 2019, we found no consistent evidence of an increase. The answer de
 on which institutions we examine and whether we compare different countries or follow
 the same country over time.
 
-**[Explore the interactive study](https://populism-corruption.trail-seahorse.workers.dev/)** ·
+**[Explore the interactive study](https://simone-ragusini.trail-seahorse.workers.dev/en/projects/data-science-lab)** ·
 [Read the 20-page report (PDF)](output/pdf/Populism_and_Corruption.pdf)
 
 ![Within countries, the judicial estimate is negative. The 95% confidence intervals for the executive, public sector and legislature all include zero.](docs/figures/portfolio/institutions.svg)
