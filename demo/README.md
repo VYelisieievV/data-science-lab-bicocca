@@ -19,6 +19,9 @@ static site to `build/study/`. Only that output directory is suitable for deploy
 The `_headers` file sets browser policies on Cloudflare. The local Python server does
 not apply those policies.
 
+The social preview uses `social-preview.png` (1200 × 630). When moving the site,
+update the canonical and Open Graph URLs in `index.html` together.
+
 ## Data and checks
 
 The comparison chart uses the [between and within estimates](../docs/tables/association/table2_between_vs_within.csv)

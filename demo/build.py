@@ -16,6 +16,7 @@ BASE = REPO + "/blob/ece1f730d7495dde200fedc4aa1ff6d6a033bc0e"
 FILES = (
     "mark.svg",
     "dome.svg",
+    "social-preview.png",
     "study.css",
     "study.js",
     "_headers",

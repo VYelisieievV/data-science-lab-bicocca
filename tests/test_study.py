@@ -86,13 +86,56 @@ def test_release_is_repeatable_and_contains_only_public_assets(tmp_path):
 
     STUDY["build"](tmp_path)
     first = files()
-    assert len(first) == 11
-    assert {p.suffix for p in first} == {"", ".txt", ".css", ".woff2", ".js", ".svg", ".html"}
+    assert len(first) == 12
+    assert {p.suffix for p in first} == {
+        "",
+        ".txt",
+        ".css",
+        ".woff2",
+        ".js",
+        ".svg",
+        ".html",
+        ".png",
+    }
     STUDY["build"](tmp_path)
     assert files() == first
     (tmp_path / "unrelated.csv").write_text("extra")
     with pytest.raises(ValueError, match="Unexpected file"):
         STUDY["build"](tmp_path)
+
+
+def test_study_social_preview(tmp_path):
+    class Preview(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.fields = {}
+
+        def handle_starttag(self, tag, attrs):
+            data = dict(attrs)
+            if tag == "link" and data.get("rel") == "canonical":
+                self.fields["canonical"] = data["href"]
+            if tag == "meta" and "content" in data:
+                key = data.get("property") or data.get("name")
+                if key and key.startswith(("og:", "twitter:")):
+                    assert key not in self.fields
+                    self.fields[key] = data["content"]
+
+    STUDY["build"](tmp_path)
+    parser = Preview()
+    parser.feed((tmp_path / "index.html").read_text(encoding="utf-8"))
+    tags = parser.fields
+    url = tags["canonical"]
+    assert tags["og:url"] == url and url.startswith("https://")
+    assert f"]({url})" in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert tags["og:type"] == "website"
+    assert tags["twitter:card"] == "summary_large_image"
+    assert all(tags[key].strip() for key in ("og:title", "og:description", "og:image:alt"))
+    assert tags["og:image"] == url + "social-preview.png"
+    assert tags["og:image:type"] == "image/png"
+    image = (tmp_path / "social-preview.png").read_bytes()
+    assert image.startswith(b"\x89PNG\r\n\x1a\n")
+    assert int.from_bytes(image[16:20], "big") == int(tags["og:image:width"]) == 1200
+    assert int.from_bytes(image[20:24], "big") == int(tags["og:image:height"]) == 630
 
 
 def test_portfolio_links_and_figure(tmp_path):
