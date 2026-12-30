@@ -21,6 +21,12 @@ class Service:
     def __init__(self):
         self.writes = []
         self.main = SHA
+        self.branch = "e" * 40
+        self.additions = [
+            "apply_portfolio.py",
+            "PORTFOLIO_SETUP.md",
+            "tests/test_apply_portfolio.py",
+        ]
         self.login = setup.OWNER
         self.ci = "success"
         self.topic_set = sorted(setup.OLD_TOPICS)
@@ -57,7 +63,14 @@ class Service:
                 html_url="https://github.com/" + full,
             )
         if "/git/ref/heads/" in path:
-            return {"object": {"sha": self.main if path.endswith("/main") else SHA}}
+            return {"object": {"sha": self.main if path.endswith("/main") else self.branch}}
+        if "/compare/" in path:
+            assert path.endswith(self.main + "..." + self.branch)
+            return {
+                "status": "ahead",
+                "behind_by": 0,
+                "files": [dict(filename=name, status="added") for name in self.additions],
+            }
         assert "/actions/workflows/" + setup.WORKFLOW + "/runs?" in path
         query = parse_qs(path.split("?")[1])
         assert query["event"] == ["push"] and query["head_sha"] == [SHA]
@@ -95,6 +108,30 @@ def test_read_only_default(service):
     setup.run()
     assert not service.writes
     setup.webbrowser.open.assert_not_called()
+
+
+def test_standalone_branch_checks_published_ci(service, monkeypatch):
+    monkeypatch.setattr(setup, "checkout", lambda: service.branch)
+    setup.run()
+    assert not service.writes
+    setup.run(True)
+    assert [w[1] for w in service.writes] == ["PUT", "PATCH"]
+
+
+def test_standalone_branch_rejects_other_changes(service, monkeypatch):
+    monkeypatch.setattr(setup, "checkout", lambda: service.branch)
+    service.additions.append("uv.lock")
+    with pytest.raises(RuntimeError, match="differs from main"):
+        setup.run(True)
+    assert not service.writes
+
+
+def test_standalone_branch_blocks_on_failed_main(service, monkeypatch):
+    monkeypatch.setattr(setup, "checkout", lambda: service.branch)
+    service.ci = "failure"
+    with pytest.raises(RuntimeError, match="CI did not pass"):
+        setup.run(True)
+    assert not service.writes
 
 
 @pytest.mark.parametrize(

@@ -1,7 +1,10 @@
 # Populism & Corruption · owner setup
 
 This guide is for **VYelisieievV**. Use a clean checkout of
-`VYelisieievV/data-science-lab-bicocca` on `main`.
+`VYelisieievV/data-science-lab-bicocca` on `feature/portfolio-setup`.
+This standalone branch adds only the setup script, this guide and the tests.
+There is no need to merge it. If these files have since landed on main,
+use a clean checkout of main instead.
 Python 3.9 or later, Git and GitHub CLI signed in to github.com are sufficient.
 The [script](apply_portfolio.py) needs no training data or Python packages.
 
@@ -44,7 +47,11 @@ python apply_portfolio.py
 
 Read the script, inspect the preview and compare the planned values above.
 The dry run checks the remote identity, existing settings, image digest, local
-revision and the GitHub Actions push run for that revision. Review the printed
+revision and the GitHub Actions push run for the published main revision.
+GitHub Actions only runs on main pushes and pull requests in this project.
+On the setup branch, the script checks that the only differences from main
+are the three added setup files. If the project environment is installed,
+run `python -m pytest -q tests/test_apply_portfolio.py` locally. Review the printed
 workflow link and both Python jobs. Wait if the workflow is still running.
 
 ## 2. Apply only as the owner

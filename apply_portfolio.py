@@ -109,20 +109,39 @@ def checkout():
     return commit
 
 
+def published_revision(path, local):
+    """Allow the standalone setup branch only if the published study is identical."""
+    main = head(path, "main")
+    if main == local:
+        return main
+    if head(path, "feature/portfolio-setup") != local:
+        raise RuntimeError("Check out main or the current setup branch.")
+    diff = api(f"{path}/compare/{main}...{local}")
+    expected = {"apply_portfolio.py", "PORTFOLIO_SETUP.md", "tests/test_apply_portfolio.py"}
+    if (
+        diff["status"] != "ahead"
+        or diff["behind_by"] != 0
+        or {f["filename"] for f in diff["files"]} != expected
+        or any(f["status"] != "added" for f in diff["files"])
+    ):
+        raise RuntimeError("The study differs from main. Review both branches.")
+    print("Setup files only. Checking CI on the published study:", main)
+    return main
+
+
 def run(apply=False):
     user = api("user")["login"]
     repo = current()
     path = "repos/" + repo["full_name"]
     if apply and (user != OWNER or not repo["permissions"].get("admin")):
         raise RuntimeError("Apply requires the owner's authenticated GitHub CLI account.")
-    sha = checkout()
+    local = checkout()
+    sha = published_revision(path, local)
     changes = plan(repo)
-    print("Account:", user, "Project:", path, "Revision:", sha)
+    print("Account:", user, "Project:", path, "Setup revision:", local)
     print("Proposed settings:", json.dumps(changes, indent=2))
     print("Current topics:", ", ".join(sorted(repo["topics"])))
     print("Target topics:", ", ".join(TOPICS))
-    if head(path, "main") != sha:
-        raise RuntimeError("Use a clean checkout of the current main branch.")
     if not check_ci(path, "main", sha):
         raise RuntimeError("Wait for main CI, then rerun the same command.")
     if not apply:
@@ -130,7 +149,7 @@ def run(apply=False):
         return
 
     latest = current()
-    if latest["full_name"] != repo["full_name"] or head(path, "main") != sha:
+    if latest["full_name"] != repo["full_name"] or published_revision(path, local) != sha:
         raise RuntimeError("Repository changed during setup.")
     changes = plan(latest)
     if set(latest["topics"]) != set(TOPICS):
